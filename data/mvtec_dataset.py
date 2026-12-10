@@ -30,10 +30,18 @@ class MVTecDataset(Dataset):
         if is_train:
             self.mvtec_paths = sorted(glob.glob(mvtec_dir + "/*.png"))
             self.dtd_paths = sorted(glob.glob(dtd_dir + "/*/*.jpg"))
+            if not self.mvtec_paths:
+                raise FileNotFoundError(f"No training images found in {mvtec_dir}")
+            if not self.dtd_paths:
+                raise FileNotFoundError(
+                    f"No DTD images found in {dtd_dir}; expected <category>/*.jpg"
+                )
             self.rotate_90 = rotate_90
             self.random_rotate = random_rotate
         else:
             self.mvtec_paths = sorted(glob.glob(mvtec_dir + "/*/*.png"))
+            if not self.mvtec_paths:
+                raise FileNotFoundError(f"No test images found in {mvtec_dir}")
             self.mask_preprocessing = transforms.Compose(
                 [
                     transforms.ToTensor(),

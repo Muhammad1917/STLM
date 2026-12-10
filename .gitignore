@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+datasets/
+weights/
+saved_model/
+logs/
+/mobile_sam/*
+!/mobile_sam/README.md
+!/mobile_sam/mask_decoder.py

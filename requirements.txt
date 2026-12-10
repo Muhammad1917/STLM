@@ -1,0 +1,11 @@
+# Python 3.10-3.12; install the matching PyTorch/TorchVision pair together.
+torch==2.5.1
+torchvision==0.20.1
+numpy==1.26.4
+scipy==1.13.1
+Pillow==10.4.0
+opencv-python==4.10.0.84
+imgaug==0.4.0
+timm==0.9.12
+torchmetrics==0.11.4
+matplotlib==3.9.2

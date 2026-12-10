@@ -16,10 +16,11 @@ warnings.filterwarnings("ignore")
 def evaluate(args, category, twostream, segmentation_net):
     twostream.eval()
     segmentation_net.eval()
+    device = next(twostream.parameters()).device
     with torch.no_grad():
         dataset = MVTecDataset(
             is_train=False,
-            mvtec_dir=args.mvtec_path + category + "/test/",
+            mvtec_dir=os.path.join(args.mvtec_path, category, "test"),
             resize_shape=RESIZE_SHAPE,
         )
         dataloader = DataLoader(
@@ -27,17 +28,17 @@ def evaluate(args, category, twostream, segmentation_net):
         )
 
         # w/o FA
-        tlm_AUPRO = AUPRO().cuda()
-        tlm_AUROC = AUROC().cuda()
-        tlm_detect_AUROC = AUROC().cuda()
+        tlm_AUPRO = AUPRO().to(device)
+        tlm_AUROC = AUROC().to(device)
+        tlm_detect_AUROC = AUROC().to(device)
         # with FA
-        fa_AUPRO = AUPRO().cuda()
-        fa_AUROC = AUROC().cuda()
-        fa_detect_AUROC = AUROC().cuda()
+        fa_AUPRO = AUPRO().to(device)
+        fa_AUROC = AUROC().to(device)
+        fa_detect_AUROC = AUROC().to(device)
 
         for _, sample_batched in enumerate(dataloader):
-            img = sample_batched["img"].cuda()
-            mask = sample_batched["mask"].to(torch.int64).cuda()
+            img = sample_batched["img"].to(device)
+            mask = sample_batched["mask"].to(device=device, dtype=torch.int64)
 
             pfeature, dfeature = twostream(img)
 

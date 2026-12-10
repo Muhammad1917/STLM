@@ -2,16 +2,29 @@ from bisect import bisect_left
 from typing import Any, Callable, List, Optional, Tuple
 import numpy as np
 import torch
-from anomalib.utils.metrics.plotting_utils import plot_figure
-from anomalib.utils.metrics.pro import (
-    connected_components_cpu,
-    connected_components_gpu,
-)
+from scipy import ndimage
 from matplotlib.figure import Figure
+from matplotlib import pyplot as plt
 from torch import Tensor
 from torchmetrics import Metric
 from torchmetrics.functional import auc, roc
 from torchmetrics.utilities.data import dim_zero_cat
+
+
+def connected_components(target: Tensor) -> Tensor:
+    target_array = target.detach().cpu().numpy()
+    components = np.zeros(target_array.shape, dtype=np.int64)
+    next_label = 1
+    for batch_index in range(target_array.shape[0]):
+        instance_mask = target_array[batch_index, 0] > 0
+        instance_labels, count = ndimage.label(instance_mask)
+        if count:
+            labeled_mask = instance_labels > 0
+            components[batch_index, 0][labeled_mask] = (
+                instance_labels[labeled_mask] + next_label - 1
+            )
+            next_label += count
+    return torch.as_tensor(components, device=target.device)
 
 
 class AUPRO(Metric):
@@ -77,10 +90,7 @@ class AUPRO(Metric):
             )
         # target = target.unsqueeze(1)  # kornia expects N1HW format
         target = target.type(torch.float)  # kornia expects FloatTensor
-        if target.is_cuda:
-            cca = connected_components_gpu(target)
-        else:
-            cca = connected_components_cpu(target)
+        cca = connected_components(target)
 
         preds = preds.flatten()
         cca = cca.flatten()
@@ -177,9 +187,10 @@ class AUPRO(Metric):
         loc = "lower right"
         title = "PRO"
 
-        fig, _axis = plot_figure(
-            fpr, tpr, aupro, xlim, ylim, xlabel, ylabel, loc, title
-        )
+        fig, axis = plt.subplots()
+        axis.plot(fpr.detach().cpu(), tpr.detach().cpu(), label=f"AUPRO: {float(aupro):.4f}")
+        axis.set(xlim=xlim, ylim=ylim, xlabel=xlabel, ylabel=ylabel, title=title)
+        axis.legend(loc=loc)
 
         return fig, "PRO"
 
@@ -270,10 +281,7 @@ class IAPS(Metric):
                 )
             )
         target = target.type(torch.float)  # kornia expects FloatTensor
-        if target.is_cuda:
-            cca = connected_components_gpu(target)
-        else:
-            cca = connected_components_cpu(target)
+        cca = connected_components(target)
 
         preds = preds.flatten()
         cca = cca.flatten()
