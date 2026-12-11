@@ -1,8 +1,16 @@
 import math
 import cv2
-import imgaug.augmenters as iaa
 import numpy as np
 import torch
+
+import warnings
+
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore")
+    try:  # optional legacy dependency; a NumPy-2 compatible fallback is used below
+        import imgaug.augmenters as iaa
+    except Exception:
+        iaa = None
 
 
 def lerp_np(x, y, w):
@@ -52,7 +60,14 @@ def rand_perlin_2d_np(
     )
 
 
-rot = iaa.Sequential([iaa.Affine(rotate=(-90, 90))])
+def _augment_perlin(array):
+    """Random rotation in [-90, 90] deg of the perlin field (imgaug or fallback)."""
+    if iaa is not None:
+        return iaa.Sequential([iaa.Affine(rotate=(-90, 90))]).augment_image(array)
+    angle = float(np.random.uniform(-90.0, 90.0))
+    h, w = array.shape[:2]
+    m = cv2.getRotationMatrix2D((w / 2.0, h / 2.0), angle, 1.0)
+    return cv2.warpAffine(array, m, (w, h), flags=cv2.INTER_NEAREST, borderValue=0)
 
 
 def perlin_noise(image, dtd_image, aug_prob=1.0):
@@ -66,7 +81,7 @@ def perlin_noise(image, dtd_image, aug_prob=1.0):
 
     perlin_noise = rand_perlin_2d_np(shape, (perlin_scalex, perlin_scaley))
 
-    perlin_noise = rot(images=perlin_noise)
+    perlin_noise = _augment_perlin(perlin_noise)
     perlin_noise = np.expand_dims(perlin_noise, axis=2)
     threshold = 0.5
     perlin_thr = np.where(
